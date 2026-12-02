@@ -103,9 +103,29 @@ dart run msix:create `
    ```
 
 The workflow builds Windows, Linux and macOS, then publishes the GitHub
-release with `bulk_renamer.msix`, `BulkRenamer-Linux.zip` and
-`BulkRenamer-macOS.zip`. The app's update check finds it as soon as it's the
-latest release.
+release with:
+
+- `bulk_renamer.msix`: the Windows installer;
+- `BulkRenamer-signing.cer`: the installer's public certificate, taken from
+  the signed `.msix` during the build. Users trust it once, then the
+  installer installs (see below);
+- `BulkRenamer-Windows-Portable.zip`: the same Windows app, unzip and run,
+  no installing or certificate needed;
+- `BulkRenamer-Linux.zip`;
+- `BulkRenamer-macOS.zip`.
+
+The app's update check finds the release as soon as it's the latest.
+
+Users trust the certificate once, in an administrator PowerShell:
+
+```powershell
+Import-Certificate `
+    -FilePath .\BulkRenamer-signing.cer `
+    -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+Or: double-click the `.cer`, **Install Certificate**, **Local Machine**,
+**Place all certificates in the following store**, **Trusted People**.
 
 The macOS app is not signed or notarised (that needs a Mac and an Apple
 developer account), so macOS warns the first time it's opened.

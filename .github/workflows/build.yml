@@ -53,10 +53,45 @@ jobs:
           }
 
           dart run msix:create @msixArgs
+
+      # The public certificate the installer is signed with, for users to
+      # trust before installing. Never contains the private key.
+      - name: Export the signing certificate
+        shell: pwsh
+        run: |
+          $release = 'build/windows/x64/runner/Release'
+          $msix = Get-Item "$release/*.msix"
+          $signature = Get-AuthenticodeSignature -FilePath $msix.FullName
+          $certificate = $signature.SignerCertificate.Export('Cert')
+
+          $cerPath = Join-Path (Resolve-Path $release) 'BulkRenamer-signing.cer'
+          [IO.File]::WriteAllBytes($cerPath, $certificate)
       - uses: actions/upload-artifact@v6
         with:
           name: windows-build
-          path: build/windows/x64/runner/Release/*.msix
+          path: |
+            build/windows/x64/runner/Release/*.msix
+            build/windows/x64/runner/Release/*.cer
+          if-no-files-found: error
+
+      # The same build, without the installer: runs from any folder, without
+      # installing or trusting a certificate.
+      - name: Zip the portable version
+        shell: pwsh
+        run: |
+          $portable = Join-Path $env:RUNNER_TEMP 'BulkRenamer'
+          New-Item -ItemType Directory -Path $portable | Out-Null
+
+          Get-ChildItem 'build/windows/x64/runner/Release' -Exclude '*.msix', '*.cer' |
+              Copy-Item -Destination $portable -Recurse
+
+          Compress-Archive `
+              -Path $portable `
+              -DestinationPath 'BulkRenamer-Windows-Portable.zip'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-portable
+          path: BulkRenamer-Windows-Portable.zip
           if-no-files-found: error
 
   # Linux and macOS are zipped on their own runner: artifact uploads drop
@@ -133,5 +168,7 @@ jobs:
           generate_release_notes: true
           files: |
             windows-build/*.msix
+            windows-build/*.cer
+            windows-portable/BulkRenamer-Windows-Portable.zip
             linux-build/BulkRenamer-Linux.zip
             macos-build/BulkRenamer-macOS.zip

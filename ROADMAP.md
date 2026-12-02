@@ -21,12 +21,14 @@ Last reviewed: 2026-12-02 (v0.7.5).
   The certificate is self-signed, so users must trust it before the installer
   will install. A code-signing provider or Azure Trusted Signing would remove
   that step, at a cost.
-- [ ] **Release a portable Windows version.**
-  Add a zip of the built app (`build/windows/x64/runner/Release/`, without
-  the `.msix`) to each release, for users who can't or don't want to install
-  an MSIX. It runs without installing or trusting a certificate. Settings
-  would still go to the user's Documents folder unless a portable mode keeps
-  them next to the app. The Linux and macOS zips are already portable.
+- [x] **Release a portable Windows version.**
+  Each release includes `BulkRenamer-Windows-Portable.zip`: the built app
+  without the installer, which runs without installing or trusting a
+  certificate.
+- [ ] **Keep settings next to the app in the portable version.**
+  The portable version still saves its rules file to the user's Documents
+  folder (and other data to the usual app data folders), so it leaves files
+  behind on each PC it runs on.
 - [x] **Shrink the macOS download.**
   Only `bulk_renamer.app` is zipped now, not the whole Release folder
   (~210 MB with debug symbols).
