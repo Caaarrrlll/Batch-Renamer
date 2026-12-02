@@ -75,4 +75,34 @@ void main() {
 
     expect(listing.files, isEmpty);
   });
+
+  test('reports how many files it has found', () async {
+    for (var i = 0; i < 5; i++) {
+      create('top${sep}f$i.txt');
+    }
+    final counts = <int>[];
+
+    final listing = await FileListingService.expand([
+      '${dir.path}${sep}top',
+    ], onProgress: counts.add);
+
+    expect(counts, [1, 2, 3, 4, 5]);
+    expect(listing.cancelled, isFalse);
+  });
+
+  test('stops when cancelled', () async {
+    for (var i = 0; i < 20; i++) {
+      create('top${sep}f$i.txt');
+    }
+    var found = 0;
+
+    final listing = await FileListingService.expand(
+      ['${dir.path}${sep}top'],
+      onProgress: (count) => found = count,
+      isCancelled: () => found >= 3,
+    );
+
+    expect(listing.cancelled, isTrue);
+    expect(listing.files, hasLength(3));
+  });
 }

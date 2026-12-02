@@ -12,12 +12,21 @@ Last reviewed: 2026-12-02 (v0.7.5).
   were zipped after an artifact round trip, so the apps can't start (the
   release notes give the Linux workaround). The workflow now zips on each
   build runner; the next release ships fixed downloads.
-- [ ] **Sign the Windows installer with a real certificate.**
-  The workflow is ready: it signs with the certificate in the
-  `MSIX_CERTIFICATE` secrets when they are set, and falls back to msix's test
-  certificate otherwise. What's left is getting a certificate and setting the
-  secrets; see [docs/RELEASING.md](docs/RELEASING.md). The publisher changes
-  with it, so users uninstall and reinstall once.
+- [x] **Sign the Windows installer with the project's own certificate.**
+  Releases are signed with the self-signed certificate in the
+  `MSIX_CERTIFICATE` secrets; see [docs/RELEASING.md](docs/RELEASING.md).
+  The first release signed with it changes the publisher, so its notes must
+  tell users to uninstall the old version first.
+- [ ] **Use a certificate Windows trusts out of the box.**
+  The certificate is self-signed, so users must trust it before the installer
+  will install. A code-signing provider or Azure Trusted Signing would remove
+  that step, at a cost.
+- [ ] **Release a portable Windows version.**
+  Add a zip of the built app (`build/windows/x64/runner/Release/`, without
+  the `.msix`) to each release, for users who can't or don't want to install
+  an MSIX. It runs without installing or trusting a certificate. Settings
+  would still go to the user's Documents folder unless a portable mode keeps
+  them next to the app. The Linux and macOS zips are already portable.
 - [x] **Shrink the macOS download.**
   Only `bulk_renamer.app` is zipped now, not the whole Release folder
   (~210 MB with debug symbols).
@@ -29,18 +38,17 @@ Last reviewed: 2026-12-02 (v0.7.5).
 
 ## Reliability
 
-- [ ] **Undo after an app restart.**
-  Undo only remembers the last rename while the app is open. Persisting it
-  (like the rename journal) would let users undo after closing the app.
-- [ ] **Recover a batch interrupted mid-way, not just stranded files.**
-  After a crash, startup recovery moves files at temporary names back, but
-  files that already got their new name stay renamed, so the batch is left
-  half done with no undo. Recording the whole batch in the journal would
-  allow a full rollback. See `lib/services/rename_journal.dart`.
-- [ ] **Show progress for large folder drops.**
-  Dropping a large folder tree lists every file with no progress indicator
-  or cancel, and there's no limit on how many files are added.
-  See `FileListingService.expand`.
+- [x] **Undo after an app restart.**
+  The rename journal keeps the last finished rename, so Undo Last Rename
+  still works after the app is closed and reopened.
+- [x] **Recover a batch interrupted mid-way, not just stranded files.**
+  The journal records the whole batch before anything moves. After a crash,
+  the next start moves stranded files back and offers to undo the files
+  that already got their new name (or keep them and undo later).
+- [x] **Show progress for large folder drops.**
+  A "Finding files…" dialog with a live count and Cancel appears when a
+  drop takes longer than a moment. Cancelling adds nothing. There's still
+  no upper limit on how many files can be added.
 
 ## User interface
 

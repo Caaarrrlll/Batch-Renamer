@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bulk_renamer/models/rule.dart';
 import 'package:bulk_renamer/services/rename_journal.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// One file in a [RenamePlan].
 class RenamePlanEntry {
@@ -238,9 +239,10 @@ class FileRenamingService {
   /// are first moved to a temporary name, so chained renames (a→b, b→c) and
   /// swaps never overwrite each other. Existing files are never overwritten.
   ///
-  /// If [journal] is given, the temporary names are recorded in it before
-  /// any file moves, so [RenameJournal.recover] can put files back if the app
-  /// stops part-way.
+  /// If [journal] is given, the whole batch is recorded in it before any file
+  /// moves, so [RenameJournal.recover] can put stranded files back and offer
+  /// to undo the rest if the app stops part-way. When the rename finishes,
+  /// the journal keeps what it did, so it can be undone after a restart.
   static Future<RenameResult> execute(
     RenamePlan plan, {
     RenameJournal? journal,
@@ -265,45 +267,60 @@ class FileRenamingService {
           e: '${e.oldPath}.bulk-renamer-$stamp-${tempIndex++}.tmp',
     };
 
-    final useJournal = journal != null && temps.isNotEmpty;
-    if (useJournal) {
+    final journalMoves = [
+      for (final e in changes) (from: e.oldPath, to: e.newPath, temp: temps[e]),
+    ];
+    var journalled = false;
+    if (journal != null) {
       try {
-        await journal.record({
-          for (final MapEntry(key: e, value: temp) in temps.entries)
-            temp: e.oldPath,
-        });
+        await journal.recordRunning(journalMoves);
+        journalled = true;
       } on FileSystemException catch (error) {
         // Without the record a crash could strand files at temporary names,
-        // so don't start.
-        return RenameResult(const {}, [
-          for (final e in changes)
-            RenameFailure(
-              e.oldPath,
-              "Couldn't prepare the rename safely: ${_describe(error)}",
-            ),
-        ]);
+        // so don't start a rename that needs them. Other renames can go
+        // ahead; they just can't be undone after a restart.
+        if (temps.isNotEmpty) {
+          return RenameResult(const {}, [
+            for (final e in changes)
+              RenameFailure(
+                e.oldPath,
+                "Couldn't prepare the rename safely: ${_describe(error)}",
+              ),
+          ]);
+        }
       }
     }
 
+    RenameResult? result;
     try {
-      return await _moveAll(plan, changes, current, temps);
+      result = await _moveAll(
+        plan,
+        changes,
+        current,
+        temps,
+        onTempsDone: journalled && temps.isNotEmpty
+            ? () => journal!.recordRunning(journalMoves, tempsDone: true)
+            : null,
+      );
+      return result;
     } finally {
-      if (useJournal) {
-        // Keep a record of any file still stuck at a temporary name, so the
-        // next start can try to move it back.
-        final stranded = <String, String>{
-          for (final MapEntry(key: e, value: temp) in temps.entries)
-            if (await FileSystemEntity.type(temp, followLinks: false) !=
-                FileSystemEntityType.notFound)
-              temp: e.oldPath,
-        };
-        try {
-          stranded.isEmpty
-              ? await journal.clear()
-              : await journal.record(stranded);
-        } on FileSystemException {
-          // Nothing more can be done here; the rename result already reports
-          // any file left at a temporary name.
+      if (journalled) {
+        // A file still at a temporary name keeps the running record, so the
+        // next start tries again to move it back. Otherwise the record keeps
+        // what this rename did, for undo.
+        var stranded = false;
+        for (final temp in temps.values) {
+          if (await FileSystemEntity.type(temp, followLinks: false) !=
+              FileSystemEntityType.notFound) {
+            stranded = true;
+          }
+        }
+        if (!stranded) {
+          try {
+            await journal!.recordDone(result?.moves ?? const {});
+          } on FileSystemException {
+            // Only undo after a restart is lost; the rename itself is done.
+          }
         }
       }
     }
@@ -313,8 +330,9 @@ class FileRenamingService {
     RenamePlan plan,
     List<RenamePlanEntry> changes,
     Map<RenamePlanEntry, String> current,
-    Map<RenamePlanEntry, String> temps,
-  ) async {
+    Map<RenamePlanEntry, String> temps, {
+    Future<void> Function()? onTempsDone,
+  }) async {
     // Phase 1: move files out of the way of other renames in the batch.
     for (final MapEntry(key: e, value: temp) in temps.entries) {
       try {
@@ -338,6 +356,15 @@ class FileRenamingService {
           }
         }
         return RenameResult(const {}, failures);
+      }
+    }
+
+    if (onTempsDone != null) {
+      try {
+        await onTempsDone();
+      } on FileSystemException {
+        // Only affects which files recovery can offer to undo after a crash;
+        // no file can be lost.
       }
     }
 
@@ -388,7 +415,13 @@ class FileRenamingService {
     }
   }
 
+  /// Tests only: awaited before every file move, so a test can freeze a
+  /// rename part-way, as if the app had been killed at that point.
+  @visibleForTesting
+  static Future<void> Function()? beforeEachMove;
+
   static Future<void> _move(String from, String to) async {
+    await beforeEachMove?.call();
     if (await FileSystemEntity.isDirectory(from)) {
       await Directory(from).rename(to);
     } else {

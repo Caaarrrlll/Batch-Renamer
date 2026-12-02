@@ -67,8 +67,9 @@ class _MyHomePageState extends State<MyHomePage> {
     await _loadRules();
   }
 
-  /// Moves back any files left at temporary names by a rename that was
-  /// interrupted, e.g. by a crash.
+  /// Reads the rename record: makes the last rename undoable again, and
+  /// after a rename that was interrupted (e.g. by a crash) reports what was
+  /// put back and offers to undo the files that were already renamed.
   Future<void> _recoverInterruptedRename() async {
     final RecoveryResult result;
     try {
@@ -83,11 +84,16 @@ class _MyHomePageState extends State<MyHomePage> {
       );
       return;
     }
-    if (result.isEmpty || !mounted) return;
+    if (!mounted) return;
+    setState(() {
+      _lastRename = result.undoable.isEmpty ? null : result.undoable;
+    });
+    if (!result.interrupted) return;
 
-    await _showFailures(
+    final renamed = result.undoable.length;
+    final undo = await _showFailures(
       result.stuck.isEmpty
-          ? "Recovered an interrupted rename"
+          ? "The last rename was interrupted"
           : "An interrupted rename left files behind",
       [
         for (final path in result.restored)
@@ -99,10 +105,15 @@ class _MyHomePageState extends State<MyHomePage> {
             "${stuck.reason}. Rename it by hand.",
           ),
       ],
-      footer:
-          "The last rename was interrupted before it finished. Files that "
-          "were part-way through it have been put back where possible.",
+      footer: renamed == 0
+          ? "The app stopped before the rename finished. No file had its "
+                "new name yet, so nothing else needs undoing."
+          : "The app stopped before the rename finished. $renamed file(s) "
+                "already have their new name. Undo puts them back, or keep "
+                "them and undo later from the menu.",
+      confirmLabel: renamed == 0 ? null : "Undo $renamed file(s)",
     );
+    if (undo) await _undoRename();
   }
 
   Future<void> _loadRules() async {
@@ -427,6 +438,9 @@ class _MyHomePageState extends State<MyHomePage> {
       };
       _lastRename = remaining.isEmpty ? null : remaining;
     });
+    // The record now describes the undo itself; point it back at what can
+    // still be undone, so that survives a restart too.
+    await _saveUndoRecord(_lastRename ?? const {});
 
     if (result.failures.isEmpty) {
       _showMessage("Restored ${result.renamed} file(s) to their old names");
@@ -438,12 +452,34 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  Future<void> _showFailures(
+  /// Saves what can still be undone to the rename record.
+  Future<void> _saveUndoRecord(Map<String, String> moves) async {
+    final journal = _journal;
+    if (journal == null) return;
+    try {
+      // A record of a rename that never finished must stay, so the next
+      // start can still move its stranded files back.
+      if (await journal.isRunning()) return;
+      await journal.recordDone(moves);
+    } on FileSystemException catch (e, s) {
+      log(
+        'Could not save the undo record',
+        name: 'MyHomePage',
+        error: e,
+        stackTrace: s,
+      );
+    }
+  }
+
+  /// Lists files with a message each. With [confirmLabel], the dialog also
+  /// offers that action and returns whether it was chosen.
+  Future<bool> _showFailures(
     String title,
     List<RenameFailure> failures, {
     String? footer,
-  }) {
-    return showDialog(
+    String? confirmLabel,
+  }) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -468,13 +504,24 @@ class _MyHomePageState extends State<MyHomePage> {
           ),
         ),
         actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text("OK"),
-          ),
+          if (confirmLabel != null) ...[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text("Keep"),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(confirmLabel),
+            ),
+          ] else
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text("OK"),
+            ),
         ],
       ),
     );
+    return confirmed ?? false;
   }
 
   Future<void> _checkForUpdates() async {

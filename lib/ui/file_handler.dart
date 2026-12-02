@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:bulk_renamer/services/file_list.dart';
@@ -30,8 +31,38 @@ class _FileHandlerState extends State<FileHandler> {
   /// Adds dropped or picked [paths]; folders are replaced by all the files
   /// inside them.
   Future<void> _addPaths(Iterable<String> paths) async {
-    final listing = await FileListingService.expand(paths);
-    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    final found = ValueNotifier(0);
+    var cancelled = false;
+    DialogRoute<void>? progress;
+
+    // Show progress only when the search takes a while, so dropping a few
+    // files doesn't flash a dialog.
+    final showProgress = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      progress = DialogRoute(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) =>
+            _FindingFilesDialog(found: found, onCancel: () => cancelled = true),
+      );
+      navigator.push(progress!);
+    });
+
+    final FileListing listing;
+    try {
+      listing = await FileListingService.expand(
+        paths,
+        onProgress: (count) => found.value = count,
+        isCancelled: () => cancelled,
+      );
+    } finally {
+      showProgress.cancel();
+      final route = progress;
+      if (route != null && route.isActive) navigator.removeRoute(route);
+      found.dispose();
+    }
+    if (!mounted || listing.cancelled) return;
     final skipped = addNewFiles(widget.files, [
       for (final path in listing.files) DropItemFile(path),
     ]);
@@ -246,8 +277,13 @@ class _FileHandlerState extends State<FileHandler> {
                           child: ListView.builder(
                             itemCount: plan.entries.length,
                             itemExtent: 32,
-                            itemBuilder: (context, index) =>
-                                _entryRow(plan.entries[index], colors),
+                            // Keyed by path, so a row stays with its file
+                            // when the list changes instead of being reused
+                            // for another one.
+                            itemBuilder: (context, index) => KeyedSubtree(
+                              key: ValueKey(plan.entries[index].oldPath),
+                              child: _entryRow(plan.entries[index], colors),
+                            ),
                           ),
                         ),
                       ],
@@ -256,6 +292,49 @@ class _FileHandlerState extends State<FileHandler> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shown while a dropped folder is searched for files.
+class _FindingFilesDialog extends StatefulWidget {
+  final ValueNotifier<int> found;
+  final VoidCallback onCancel;
+
+  const _FindingFilesDialog({required this.found, required this.onCancel});
+
+  @override
+  State<_FindingFilesDialog> createState() => _FindingFilesDialogState();
+}
+
+class _FindingFilesDialogState extends State<_FindingFilesDialog> {
+  bool _cancelling = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text("Finding files…"),
+      content: Row(
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(width: 20),
+          ValueListenableBuilder(
+            valueListenable: widget.found,
+            builder: (context, count, _) => Text("$count file(s) found"),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _cancelling
+              ? null
+              : () {
+                  setState(() => _cancelling = true);
+                  widget.onCancel();
+                },
+          child: Text(_cancelling ? "Cancelling…" : "Cancel"),
+        ),
+      ],
     );
   }
 }
