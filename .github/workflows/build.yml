@@ -31,13 +31,36 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: dart run msix:create --install-certificate false
+      - name: Build the MSIX installer
+        shell: pwsh
+        env:
+          MSIX_CERTIFICATE: ${{ secrets.MSIX_CERTIFICATE }}
+          MSIX_CERTIFICATE_PASSWORD: ${{ secrets.MSIX_CERTIFICATE_PASSWORD }}
+        run: |
+          # Sign with the project certificate once it is set up (see
+          # docs/RELEASING.md); without it, msix signs with its test certificate.
+          $msixArgs = @('--install-certificate', 'false')
+
+          if ($env:MSIX_CERTIFICATE) {
+              $pfxPath = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+              $pfxBytes = [Convert]::FromBase64String($env:MSIX_CERTIFICATE)
+              [IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+
+              $msixArgs += @(
+                  '--certificate-path', $pfxPath,
+                  '--certificate-password', $env:MSIX_CERTIFICATE_PASSWORD
+              )
+          }
+
+          dart run msix:create @msixArgs
       - uses: actions/upload-artifact@v6
         with:
           name: windows-build
           path: build/windows/x64/runner/Release/*.msix
           if-no-files-found: error
 
+  # Linux and macOS are zipped on their own runner: artifact uploads drop
+  # file permissions and symlinks, which would leave the apps unable to start.
   build-linux:
     needs: check-version
     runs-on: ubuntu-latest
@@ -50,10 +73,13 @@ jobs:
       - run: sudo apt-get install -y ninja-build libgtk-3-dev
       - run: flutter pub get
       - run: flutter build linux --release
+      - name: Zip the app
+        working-directory: build/linux/x64/release/bundle
+        run: zip -r "$GITHUB_WORKSPACE/BulkRenamer-Linux.zip" .
       - uses: actions/upload-artifact@v6
         with:
           name: linux-build
-          path: build/linux/x64/release/bundle/
+          path: BulkRenamer-Linux.zip
           if-no-files-found: error
 
   build-macos:
@@ -66,10 +92,17 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter build macos --release
+      # Only the app itself; the rest of the Release folder is build leftovers
+      # such as debug symbols.
+      - name: Zip the app
+        run: |
+          ditto -c -k --keepParent \
+              build/macos/Build/Products/Release/bulk_renamer.app \
+              BulkRenamer-macOS.zip
       - uses: actions/upload-artifact@v6
         with:
           name: macos-build
-          path: build/macos/Build/Products/Release/
+          path: BulkRenamer-macOS.zip
           if-no-files-found: error
 
   release:
@@ -79,15 +112,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+
+      # An annotated tag's message becomes the top of the release notes;
+      # GitHub's generated notes (changes since the last release) follow.
+      - name: Read the release notes from the tag
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+
+          if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = "tag" ]; then
+              git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release-notes.md
+          else
+              : > release-notes.md
+          fi
+
       - uses: actions/download-artifact@v7
-      - run: |
-          cd linux-build
-          zip -r ../BulkRenamer-Linux.zip .
-          cd ../macos-build
-          zip -r ../BulkRenamer-macOS.zip .
       - uses: softprops/action-gh-release@v3
         with:
+          body_path: release-notes.md
+          generate_release_notes: true
           files: |
-            windows-build/*.msix*
-            BulkRenamer-Linux.zip
-            BulkRenamer-macOS.zip
+            windows-build/*.msix
+            linux-build/BulkRenamer-Linux.zip
+            macos-build/BulkRenamer-macOS.zip

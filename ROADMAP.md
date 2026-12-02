@@ -3,28 +3,29 @@
 Known issues and planned work for Bulk Renamer. Tick items off as they land,
 and add new ones under the right priority.
 
-Last reviewed: 2026-11-20 (v0.7.5).
+Last reviewed: 2026-12-02 (v0.7.5).
 
 ## Release and distribution
 
+- [ ] **Release v0.7.6 with working Linux and macOS downloads.**
+  The v0.7.5 Linux and macOS zips lost their file permissions, because they
+  were zipped after an artifact round trip, so the apps can't start (the
+  release notes give the Linux workaround). The workflow now zips on each
+  build runner; the next release ships fixed downloads.
 - [ ] **Sign the Windows installer with a real certificate.**
-  Releases are signed with msix's test certificate, so users must trust that
-  certificate before the `.msix` installs. Get a code-signing certificate, add
-  it as a CI secret, and set `certificate_path` / `certificate_password` in
-  `msix_config`. The publisher will change to the certificate's, which
-  Windows treats as a different app, so plan one manual reinstall.
-- [ ] **Sign and notarise the macOS app.**
-  The macOS build is unsigned, so Gatekeeper warns on first launch.
-- [ ] **Shrink the macOS download (~215 MB).**
-  The artifact is the whole `build/macos/Build/Products/Release/` folder,
-  likely including debug symbols. Upload only `bulk_renamer.app`.
-- [ ] **Add release notes.**
-  GitHub releases are created with an empty description. Set
-  `generate_release_notes: true` on `softprops/action-gh-release`, or write
-  notes into the tag message.
-- [ ] **Decide what to do with tags v0.7.2–v0.7.4.**
-  They exist but never produced a release (their builds failed). Leave them
-  or delete them, so the tag list matches the releases.
+  The workflow is ready: it signs with the certificate in the
+  `MSIX_CERTIFICATE` secrets when they are set, and falls back to msix's test
+  certificate otherwise. What's left is getting a certificate and setting the
+  secrets; see [docs/RELEASING.md](docs/RELEASING.md). The publisher changes
+  with it, so users uninstall and reinstall once.
+- [x] **Shrink the macOS download.**
+  Only `bulk_renamer.app` is zipped now, not the whole Release folder
+  (~210 MB with debug symbols).
+- [x] **Add release notes.**
+  An annotated tag's message becomes the release notes, followed by GitHub's
+  generated changes. v0.7.5's notes were written by hand.
+- [x] **Delete tags that never produced a release.**
+  v0.7.0–v0.7.4 were removed; the tags now match the releases.
 
 ## Reliability
 
@@ -78,3 +79,9 @@ Last reviewed: 2026-11-20 (v0.7.5).
   It's a local tool's configuration that was committed with other changes.
   Remove it and add it to `.gitignore` unless it's meant to be shared.
 - [ ] **Trim the remaining template comments in `pubspec.yaml`.**
+
+## Not planned
+
+- **Sign and notarise the macOS app.** It needs a Mac and an Apple developer
+  account, so the macOS build stays unsigned and macOS warns when it's first
+  opened.

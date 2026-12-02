@@ -81,3 +81,6 @@ Build a Windows installer (MSIX):
 ```bash
 dart run msix:create
 ```
+
+To publish a release, or to set up the Windows signing certificate, see
+[docs/RELEASING.md](docs/RELEASING.md).
