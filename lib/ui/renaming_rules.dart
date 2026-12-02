@@ -1,6 +1,6 @@
 import 'package:bulk_renamer/ui/add_rule_dialog.dart';
 import 'package:bulk_renamer/models/rule.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RenamingRules extends StatelessWidget {
   final List<Rule> rules;

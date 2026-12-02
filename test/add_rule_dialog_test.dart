@@ -1,7 +1,7 @@
 import 'package:bulk_renamer/models/rule.dart';
 import 'package:bulk_renamer/ui/add_rule_dialog.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   /// Opens the dialog and returns a function that gives the rule it closed

@@ -11,7 +11,7 @@ import 'package:bulk_renamer/ui/renaming_rules.dart';
 import 'package:bulk_renamer/models/rule.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class MyHomePage extends StatefulWidget {
@@ -404,18 +404,14 @@ class _MyHomePageState extends State<MyHomePage> {
 
     final plan = FileRenamingService.planUndo(moves);
     if (plan.hasProblems) {
-      await _showFailures(
-        "Can't undo the last rename",
-        [
-          for (final e in plan.problems)
-            RenameFailure(
-              e.oldPath,
-              "Can't go back to \"${e.newName}\": "
-              "${e.problem}",
-            ),
-        ],
-        footer: "Nothing was changed. Resolve these and try again.",
-      );
+      await _showFailures("Can't undo the last rename", [
+        for (final e in plan.problems)
+          RenameFailure(
+            e.oldPath,
+            "Can't go back to \"${e.newName}\": "
+            "${e.problem}",
+          ),
+      ], footer: "Nothing was changed. Resolve these and try again.");
       return;
     }
 

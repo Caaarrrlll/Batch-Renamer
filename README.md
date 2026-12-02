@@ -33,7 +33,7 @@ so your rule set survives restarts.
 
 ## Prerequisites
 
-- Flutter SDK (`^3.12.0`)
+- Flutter SDK 3.47 or newer (needed by `material_ui`)
 - Platform build tools for your target (Visual Studio for Windows, GTK toolchain
   for Linux, Xcode for macOS)
 

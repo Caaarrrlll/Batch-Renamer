@@ -6,7 +6,7 @@ import 'package:bulk_renamer/ui/rule_forms/change_case_form.dart';
 import 'package:bulk_renamer/ui/rule_forms/regex_form.dart';
 import 'package:bulk_renamer/ui/rule_forms/serialize_form.dart';
 import 'package:bulk_renamer/models/rule.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AddRuleDialog extends StatefulWidget {
   final Rule? existing;

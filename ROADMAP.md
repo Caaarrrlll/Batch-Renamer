@@ -74,10 +74,15 @@ Last reviewed: 2026-12-02 (v0.7.6).
 - [x] **Update dependencies.**
   `file_picker` 13 (the settings folder picker now uses `pickDirectory()`),
   `desktop_drop` 0.8.4 and patch updates to the rest.
-- [ ] **Update `desktop_drop` to 0.9.**
-  It needs Flutter 3.47.7 or newer; the local toolchain is 3.44.0 (CI
-  already runs a newer stable). Upgrade Flutter locally first, then check
-  drag-and-drop still works on Windows.
+- [ ] **Update `desktop_drop` to 0.9.** *(Blocked.)*
+  0.9 needs `cross_file` 0.4, but every `file_picker` release (13.4.1 and
+  older) still needs `cross_file` 0.3, so the two can't be installed
+  together. Wait for a `file_picker` release on `cross_file` 0.4. The
+  update is a migration: `onDragDone` becomes `onDrop`, dropped items are
+  typed (files, folders, text, URLs), `DropItem` is no longer a file and
+  `DropItemFile` is gone, and only items with a `localPath` are real files
+  on disk. Plan: keep the file list as plain paths instead of `DropItem`s,
+  and skip dropped items that have no `localPath`.
 - [x] **Bring AGENTS.md up to date.**
 - [x] **Stop tracking `.serena/`.** It's local tool configuration; it's now
   in `.gitignore`.

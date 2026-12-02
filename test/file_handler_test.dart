@@ -4,8 +4,8 @@ import 'package:bulk_renamer/models/rule.dart';
 import 'package:bulk_renamer/services/file_renaming.dart';
 import 'package:bulk_renamer/ui/file_handler.dart';
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('empty file list invites a click to add files', (tester) async {

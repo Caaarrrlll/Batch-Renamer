@@ -6,7 +6,7 @@ import 'package:bulk_renamer/services/file_listing.dart';
 import 'package:bulk_renamer/services/file_renaming.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class FileHandler extends StatefulWidget {
   /// The preview to show; the parent recalculates it when [files] change.

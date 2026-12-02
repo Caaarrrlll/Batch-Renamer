@@ -1,5 +1,5 @@
 import 'package:bulk_renamer/models/rule.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ChangeCaseRuleWidget extends StatefulWidget {
   final ChangeCaseRule? initial;

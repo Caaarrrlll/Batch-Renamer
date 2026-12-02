@@ -72,8 +72,10 @@ flutter devices
 ## 3. Tech Stack
 
 * **Language:** Dart
-* **Framework:** Flutter
+* **Framework:** Flutter 3.47 or newer
 * **Dart SDK:** `^3.12.0`
+* **Widgets:** Material, imported from `package:material_ui/material_ui.dart`
+  (not the deprecated `package:flutter/material.dart`)
 * **Primary platform:** Windows desktop
 * **Secondary platforms:** Linux and macOS
 * **State management:** Flutter `StatefulWidget` + `setState`
@@ -83,6 +85,7 @@ flutter devices
 
 Important packages include:
 
+* `material_ui`
 * `desktop_drop`
 * `file_picker`
 * `url_launcher`
