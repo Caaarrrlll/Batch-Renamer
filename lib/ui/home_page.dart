@@ -261,7 +261,9 @@ class _MyHomePageState extends State<MyHomePage> {
                 const SizedBox(width: 8),
                 FilledButton.tonalIcon(
                   onPressed: () async {
-                    final dir = await FilePicker.getDirectoryPath();
+                    // A file URI on desktop platforms.
+                    final picked = await FilePicker.pickDirectory();
+                    final dir = picked?.toFilePath();
                     if (dir != null) {
                       pathController.text =
                           '$dir${Platform.pathSeparator}settings.json';

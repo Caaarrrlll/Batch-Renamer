@@ -3,15 +3,13 @@
 Known issues and planned work for Bulk Renamer. Tick items off as they land,
 and add new ones under the right priority.
 
-Last reviewed: 2026-12-02 (v0.7.5).
+Last reviewed: 2026-12-02 (v0.7.6).
 
 ## Release and distribution
 
-- [ ] **Release v0.7.6 with working Linux and macOS downloads.**
-  The v0.7.5 Linux and macOS zips lost their file permissions, because they
-  were zipped after an artifact round trip, so the apps can't start (the
-  release notes give the Linux workaround). The workflow now zips on each
-  build runner; the next release ships fixed downloads.
+- [x] **Release v0.7.6 with working Linux and macOS downloads.**
+  The v0.7.5 Linux and macOS zips had lost their file permissions. v0.7.6
+  zips on each build runner, so the apps start again.
 - [x] **Sign the Windows installer with the project's own certificate.**
   Releases are signed with the self-signed certificate in the
   `MSIX_CERTIFICATE` secrets; see [docs/RELEASING.md](docs/RELEASING.md).
@@ -67,28 +65,30 @@ Last reviewed: 2026-12-02 (v0.7.5).
 
 ## Testing
 
-- [ ] **Manually test the latest features on each platform.**
-  Folder drops, undo, crash recovery and the rules-file overwrite warning
-  are covered by automated tests but haven't been tried in the running app.
-  Linux and macOS builds haven't been run at all.
-- [ ] **Add integration tests for the main flow.**
+- [ ] **Add integration tests for the main flow.** *(Next session.)*
   Drag-and-drop, the file picker and a full rename are only tested in
   pieces. An `integration_test` run on Windows would cover them end to end.
 
 ## Maintenance
 
-- [ ] **Update dependencies.**
-  `flutter pub outdated` lists newer versions, including a major update for
-  `file_picker` (12 → 13) and `desktop_drop` (0.8 → 0.9). Check the
-  changelogs for Windows changes before upgrading.
-- [ ] **Bring AGENTS.md up to date.**
-  Its repository structure section is missing `file_list.dart`,
-  `file_listing.dart`, `rename_journal.dart`, `contracts.md`, this file and
-  the newer test files, and it still calls the test suite "minimal".
-- [ ] **Decide whether `.serena/` belongs in the repository.**
-  It's a local tool's configuration that was committed with other changes.
-  Remove it and add it to `.gitignore` unless it's meant to be shared.
-- [ ] **Trim the remaining template comments in `pubspec.yaml`.**
+- [x] **Update dependencies.**
+  `file_picker` 13 (the settings folder picker now uses `pickDirectory()`),
+  `desktop_drop` 0.8.4 and patch updates to the rest.
+- [ ] **Update `desktop_drop` to 0.9.**
+  It needs Flutter 3.47.7 or newer; the local toolchain is 3.44.0 (CI
+  already runs a newer stable). Upgrade Flutter locally first, then check
+  drag-and-drop still works on Windows.
+- [x] **Bring AGENTS.md up to date.**
+- [x] **Stop tracking `.serena/`.** It's local tool configuration; it's now
+  in `.gitignore`.
+- [x] **Trim the remaining template comments in `pubspec.yaml`.**
+
+## Parked
+
+- **Manually test the latest features on Linux and macOS.** No access to
+  either platform at the moment. Folder drops, undo, crash recovery and the
+  rules-file overwrite warning are covered by automated tests, and the
+  Linux and macOS builds pass CI, but neither app has been run.
 
 ## Not planned
 

@@ -108,8 +108,14 @@ lib/
 │       └── Rule base class, rule implementations, and enums
 │
 ├── services/
+│   ├── file_list.dart
+│   │   └── Natural sort and de-duplication of the file list
+│   ├── file_listing.dart
+│   │   └── Expands dropped folders into their files, with progress
 │   ├── file_renaming.dart
-│   │   └── Applies rules and performs file renames
+│   │   └── Plans renames (checks for clashes) and performs them safely
+│   ├── rename_journal.dart
+│   │   └── Records renames for crash recovery and undo after restart
 │   ├── rule_persistence.dart
 │   │   └── Saves and loads rules as JSON
 │   └── update_checker.dart
@@ -134,8 +140,20 @@ lib/
         └── serialize_form.dart
 
 test/
-└── widget_test.dart
-    └── Basic application smoke test
+├── rule_test.dart                Every rule's apply() and serialization
+├── file_renaming_test.dart       Rename planning, execution and undo
+├── rename_journal_test.dart      Crash recovery, incl. a kill at every move
+├── rule_persistence_test.dart    Loading, backups and moving the rules file
+├── file_list_test.dart           Natural sort and de-duplication
+├── file_listing_test.dart        Folder expansion, progress and cancel
+├── update_checker_test.dart      Version comparison
+├── add_rule_dialog_test.dart     Add/Save in the rule dialog
+├── file_handler_test.dart        Preview list
+└── widget_test.dart              App smoke test
+
+contracts.md       Contract between rule models and rule forms
+ROADMAP.md         Known issues and planned work
+docs/RELEASING.md  Release steps and the Windows signing certificate
 ```
 
 Before modifying unfamiliar code, inspect the relevant model, service, UI component, and tests rather than assuming how the application works.
@@ -473,7 +491,7 @@ Run all tests with:
 flutter test
 ```
 
-The current test suite is minimal, but new functionality should include appropriate tests.
+New functionality should include appropriate tests, following the existing test files listed in the repository structure.
 
 ### Rule changes
 
